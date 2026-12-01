@@ -29,19 +29,32 @@ Process and version checks support this verification but cannot replace it.
 ## Rebuild and exercise workflows
 
 1. Rebuild linked packages and service components using their repository
-   procedures. Restart affected services or daemons and apply scheduled-task
-   changes using their supported managers.
-2. Verify that the intended revision or version is loaded in the identified
-   runtime. Record supporting evidence such as process identity, service status,
-   listener state, version output, or correlated logs as applicable.
-3. After confirming the loaded revision, execute each selected scenario through
-   the normal user-facing entrypoint: a CLI command, UI or API flow, or
-   supported task trigger. Do not substitute unit or integration suites,
-   internal methods, health endpoints, process or port checks, or version output
-   for this workflow exercise; they are supporting evidence only.
-4. Compare observed output and state with the predeclared assertions. Verify
-   relevant persistence and downstream effects, and correlate runtime evidence
-   to the exercised scenario.
+   procedures. Build to an isolated or non-live output location where feasible.
+   Use read-only inspection to check the loaded revision before changing any
+   existing deployment.
+2. Restart, reconfigure, replace, or stop a pre-existing or shared service or
+   daemon only when the user explicitly authorized that exact action. Mutate a
+   registered scheduled-task definition only when that exact change is needed
+   and explicitly authorized. A general request to verify or deploy is not
+   action-specific authorization.
+3. If a required service or task change lacks explicit authorization, leave
+   pre-existing resources unchanged. Do not restart, stop, reconfigure, mutate
+   the task definition, or trigger production work. Record the required action
+   as `NOT RUN`, with the reason and residual risk. Do not claim completion when
+   the intended revision is not loaded.
+4. Apply only authorized changes with the supported service or task manager.
+   Verify that the intended revision or version is loaded before exercising
+   workflows. Record supporting evidence such as process identity, service
+   status, listener state, version output, or correlated logs as applicable.
+5. Execute each selected scenario through the normal user-facing entrypoint: a
+   CLI command, UI or API flow, or supported safe task trigger. Do not
+   substitute unit or integration suites, internal methods, health endpoints,
+   process or port checks, or version output for this workflow exercise; they
+   are supporting evidence only. Never trigger a live production schedule or
+   use production inputs merely to test a deployment.
+6. Compare observed output and state with the predeclared assertions. Verify
+   relevant persistence and downstream effects, recheck the loaded revision,
+   and correlate runtime evidence to the exercised scenario.
 
 ## Protect data and clean up
 
@@ -71,6 +84,13 @@ Use these contracts to plan scenarios and report evidence:
 
 ```ts
 type DeploymentKind = 'linked-cli' | 'service' | 'daemon' | 'scheduled-task';
+interface DeploymentActionEvidence {
+  required: boolean;
+  explicitlyAuthorized: boolean;
+  action: string;
+  status: 'NOT REQUIRED' | 'COMPLETED' | 'NOT RUN';
+  notRunReason?: string;
+}
 interface WorkflowScenario {
   id: string;
   normalEntryPoint: string;
@@ -81,12 +101,14 @@ interface WorkflowScenario {
   safeTestData: string;
   cleanup: string;
   status: 'PASS' | 'FAIL' | 'NOT RUN';
+  notRunReason?: string;
 }
 interface PostDeployEvidence {
   kind: DeploymentKind;
   deployedRevision: string;
   environment: string;
   loadedRevisionVerified: boolean;
+  deploymentAction: DeploymentActionEvidence;
   scenarios: WorkflowScenario[];
   residualRisks: string[];
 }

@@ -46,8 +46,11 @@ npm ls -g --depth=0
 npm run build
 ```
 
-For a Windows service, inspect and restart it with PowerShell, then confirm
-its status:
+For a Windows service, inspect its status with PowerShell. Run
+`Restart-Service` only when the user has explicitly authorized that exact
+restart action. Otherwise, do not restart; record the deployment action as
+`NOT RUN`, including the reason and residual risk. Do not claim completion if
+the intended revision remains unloaded.
 
 ```powershell
 Get-Service -Name 'ExampleService'
@@ -55,23 +58,30 @@ Restart-Service -Name 'ExampleService'
 Get-Service -Name 'ExampleService'
 ```
 
-For a scheduled task, inspect its registered action and run a supported test
-trigger with dedicated test inputs. Do not launch a live schedule against
-production inputs solely to verify a deployment.
+For a scheduled task, inspect its registered action. Use only a supported
+non-production or otherwise safe test trigger with dedicated test inputs. Do
+not change the registered definition without explicit authorization for that
+exact change, and never run a live production schedule merely to test a
+deployment.
 
 ## Verification flow
 
 <!-- markdownlint-disable MD013 -->
 ```mermaid
 flowchart TD
- A[Detect linked package, service or scheduled task] --> B[Identify deployed revision and affected user workflows]
+ A[Detect linked package, service or scheduled task] --> B[Identify target revision, runtime and affected workflows]
  B --> C[Select primary and material adjacent scenarios]
- C --> D{Safe test identity and non-destructive entrypoint available?}
- D -->|No| E[Record NOT RUN and residual gap; do not claim complete]
- D -->|Yes| F[Capture relevant pre-state and use normal user entrypoint]
- F --> G[Assert observable output, persisted state and relevant side effects]
- G --> H[Check deployed revision and correlated runtime evidence]
- H --> I[Clean owned test data and report evidence]
+ C --> D{Is the intended revision loaded?}
+ D -->|No| E{Is the required restart or task-definition change explicitly authorized?}
+ E -->|No| F[Leave existing resources unchanged; record NOT RUN and residual risk]
+ E -->|Yes| G[Apply only the authorized change with its supported manager]
+ G --> D
+ D -->|Yes| H{Safe test identity and non-destructive entrypoint available?}
+ H -->|No| I[Record NOT RUN and residual risk; do not claim complete]
+ H -->|Yes| J[Capture pre-state and use the normal user entrypoint]
+ J --> K[Assert observable output, persisted state and relevant side effects]
+ K --> L[Recheck loaded revision and correlated runtime evidence]
+ L --> M[Clean owned test data and report evidence]
 ```
 <!-- markdownlint-enable MD013 -->
 
