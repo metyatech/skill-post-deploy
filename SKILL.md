@@ -42,17 +42,25 @@ Process and version checks support this verification but cannot replace it.
    the task definition, or trigger production work. Record the required action
    as `NOT RUN`, with the reason and residual risk. Do not claim completion when
    the intended revision is not loaded.
-4. Apply only authorized changes with the supported service or task manager.
-   Verify that the intended revision or version is loaded before exercising
-   workflows. Record supporting evidence such as process identity, service
-   status, listener state, version output, or correlated logs as applicable.
-5. Execute each selected scenario through the normal user-facing entrypoint: a
-   CLI command, UI or API flow, or supported safe task trigger. Do not
-   substitute unit or integration suites, internal methods, health endpoints,
-   process or port checks, or version output for this workflow exercise; they
-   are supporting evidence only. Never trigger a live production schedule or
-   use production inputs merely to test a deployment.
-6. Compare observed output and state with the predeclared assertions. Verify
+4. Apply only the authorized change with the supported service or task manager.
+   Check whether the action succeeded and whether the intended revision or
+   version is loaded before exercising workflows. Record supporting evidence
+   such as process identity, service status, listener state, version output, or
+   correlated logs as applicable.
+5. If the action fails or the intended revision remains unloaded, mark the
+   deployment action `FAILED`, record its failure reason and residual risk, and
+   stop. Do not automatically repeat a disruptive action. Before any separately
+   justified retry, reassess the current state and confirm the action-specific
+   authorization still covers it. Do not claim completion while the intended
+   revision is not loaded.
+6. Once the intended revision is loaded, execute each selected scenario through
+   the normal user-facing entrypoint: a CLI command, UI or API flow, or
+   supported safe task trigger. Do not substitute unit or integration suites,
+   internal methods, health endpoints, process or port checks, or version output
+   for this workflow exercise; they are supporting evidence only. Never trigger
+   a live production schedule or use production inputs merely to test a
+   deployment.
+7. Compare observed output and state with the predeclared assertions. Verify
    relevant persistence and downstream effects, recheck the loaded revision,
    and correlate runtime evidence to the exercised scenario.
 
@@ -88,8 +96,9 @@ interface DeploymentActionEvidence {
   required: boolean;
   explicitlyAuthorized: boolean;
   action: string;
-  status: 'NOT REQUIRED' | 'COMPLETED' | 'NOT RUN';
+  status: 'NOT REQUIRED' | 'COMPLETED' | 'FAILED' | 'NOT RUN';
   notRunReason?: string;
+  failureReason?: string;
 }
 interface WorkflowScenario {
   id: string;

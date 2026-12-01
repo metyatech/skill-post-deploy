@@ -64,6 +64,12 @@ not change the registered definition without explicit authorization for that
 exact change, and never run a live production schedule merely to test a
 deployment.
 
+After an authorized deployment action, check both its result and the loaded
+revision. If the action fails or the intended revision remains unloaded, record
+the action as `FAILED` with its failure reason and residual risk, then stop.
+Do not automatically repeat the disruptive action. Reassess current state
+before any separately justified retry.
+
 ## Verification flow
 
 <!-- markdownlint-disable MD013 -->
@@ -75,13 +81,15 @@ flowchart TD
  D -->|No| E{Is the required restart or task-definition change explicitly authorized?}
  E -->|No| F[Leave existing resources unchanged; record NOT RUN and residual risk]
  E -->|Yes| G[Apply only the authorized change with its supported manager]
- G --> D
- D -->|Yes| H{Safe test identity and non-destructive entrypoint available?}
- H -->|No| I[Record NOT RUN and residual risk; do not claim complete]
- H -->|Yes| J[Capture pre-state and use the normal user entrypoint]
- J --> K[Assert observable output, persisted state and relevant side effects]
- K --> L[Recheck loaded revision and correlated runtime evidence]
- L --> M[Clean owned test data and report evidence]
+ G --> H{Did the action succeed and intended revision load?}
+ H -->|No| I[Record FAILED, reason and residual risk; stop without automatic retry]
+ H -->|Yes| J{Safe test identity and non-destructive entrypoint available?}
+ D -->|Yes| J
+ J -->|No| K[Record NOT RUN and residual risk; do not claim complete]
+ J -->|Yes| L[Capture pre-state and use the normal user entrypoint]
+ L --> M[Assert observable output, persisted state and relevant side effects]
+ M --> N[Recheck loaded revision and correlated runtime evidence]
+ N --> O[Clean owned test data and report evidence]
 ```
 <!-- markdownlint-enable MD013 -->
 
