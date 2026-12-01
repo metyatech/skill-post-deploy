@@ -1,50 +1,93 @@
 ---
 name: post-deploy
-description: Use when verifying deployment after code changes to globally linked packages (npm link), running services, daemons, or scheduled tasks. Triggers when code changes affect a globally installed CLI or a running service. Do not use for general development, CI setup, or initial deployments.
+description: Use after code changes that affect a globally linked package, running service or daemon, or scheduled task. Trigger to verify the deployed revision and affected user workflows in their real runtime; not for general development, CI setup, or initial deployment.
 ---
 
-# Post-change deployment procedures
+# Post-deploy verification
 
-## Detection
+Verify that deployed changes work through the user workflows they affect.
+Process and version checks support this verification but cannot replace it.
 
-### Globally linked packages
+## Detect and scope
 
-- The agent MUST run `npm ls -g --depth=0` and look for entries
-  with `->` pointing to a local path.
-- If the changed repository matches a globally linked package, the
-  agent MUST proceed to rebuild.
+1. Detect globally linked packages by enumerating the package manager's global
+   links and matching resolved paths to the changed repository. Inspect running
+   processes and service-manager entries for services or daemons that reference
+   the repository. Inspect registered scheduled-task definitions and their
+   commands or configuration for repository references. Identify each deployed
+   revision or version, runtime environment, affected user-visible behavior,
+   and the normal user-facing entrypoint.
+2. Select the primary workflow affected by the change and materially adjacent
+   workflows based on changed contracts, shared components, blast radius, and
+   risk. Do not exercise unrelated workflows.
+3. Before execution, define scenario preconditions and concrete expected
+   outcomes: user-visible output or state, expected persisted data or artifact,
+   relevant downstream side effect or event, and useful correlated runtime
+   evidence. Include normal success and only relevant boundary, failure, retry,
+   reload, or persistence cases.
 
-### Running services and scheduled tasks
+## Rebuild and exercise workflows
 
-- The agent MUST check for running processes associated with the
-  repository (service names, PM2/systemd/Windows service entries).
-- The agent MUST check for scheduled tasks (cron, Windows Task
-  Scheduler) referencing the repository.
+1. Rebuild linked packages and service components using their repository
+   procedures. Restart affected services or daemons and apply scheduled-task
+   changes using their supported managers.
+2. Verify that the intended revision or version is loaded in the identified
+   runtime. Record supporting evidence such as process identity, service status,
+   listener state, version output, or correlated logs as applicable.
+3. After confirming the loaded revision, execute each selected scenario through
+   the normal user-facing entrypoint: a CLI command, UI or API flow, or
+   supported task trigger. Do not substitute unit or integration suites,
+   internal methods, health endpoints, process or port checks, or version output
+   for this workflow exercise; they are supporting evidence only.
+4. Compare observed output and state with the predeclared assertions. Verify
+   relevant persistence and downstream effects, and correlate runtime evidence
+   to the exercised scenario.
 
-## Rebuild and verify
+## Protect data and clean up
 
-### npm-linked packages
+- Use dedicated test accounts, tenants, and records, and sandbox or
+  non-billable routes where available. Capture relevant pre-state and compare
+  it with post-state.
+- Never create real charges, send real customer communications, destroy or
+  mutate real user data, or trigger live scheduled jobs with production inputs
+  for verification. Use supported safe triggers or test mode.
+- If a safe identity and non-destructive entrypoint are unavailable, do not
+  improvise. Mark the scenario `NOT RUN`, record why and the residual risk, and
+  do not claim complete post-deploy verification.
+- Remove only task-owned test records and artifacts after verifying ownership.
+  Preserve user data and pre-existing resources; report cleanup failures.
 
-1. Run the repository's build command (e.g., `npm run build`,
-   `tsc`).
-2. Verify the rebuilt output by running the CLI's `--version` or a
-   smoke command.
-3. Report the verified version.
+## Report and completion
 
-### Services and daemons
+Report the deployed commit or version and environment; process or service
+evidence; normal entrypoint; each scenario's status, expected and observed
+outcomes, persistence and downstream assertions; test-data cleanup; and
+unverified scope with residual risks. Completion requires both confirmation
+that the running instance reflects the intended revision and observable success
+through the affected user workflow. A failed scenario or an unverified required
+workflow is not complete.
 
-1. Rebuild the service component.
-2. Restart using the service manager (PM2 restart, systemctl
-   restart, etc.).
-3. Verify with deterministic evidence:
-   - New PID (compare before and after).
-   - Port check (verify listening).
-   - Service status query.
-   - Log entry showing updated behavior or version.
-4. Report the verification evidence.
+Use these contracts to plan scenarios and report evidence:
 
-## Completion gate
-
-- The agent MUST NOT claim completion until the running instance
-  reflects the changes. The agent MUST include verification
-  evidence in the final response.
+```ts
+type DeploymentKind = 'linked-cli' | 'service' | 'daemon' | 'scheduled-task';
+interface WorkflowScenario {
+  id: string;
+  normalEntryPoint: string;
+  preconditions: string[];
+  action: string;
+  expectedObservableOutcomes: string[];
+  observedOutcomes: string[];
+  safeTestData: string;
+  cleanup: string;
+  status: 'PASS' | 'FAIL' | 'NOT RUN';
+}
+interface PostDeployEvidence {
+  kind: DeploymentKind;
+  deployedRevision: string;
+  environment: string;
+  loadedRevisionVerified: boolean;
+  scenarios: WorkflowScenario[];
+  residualRisks: string[];
+}
+```

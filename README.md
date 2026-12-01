@@ -1,14 +1,23 @@
 # skill-post-deploy
 
-Agent skill for verifying deployment after code changes. Covers globally linked npm packages, running services, daemons, and scheduled tasks.
+Agent skill for verifying deployments after code changes to globally linked
+packages, running services or daemons, and scheduled tasks. It checks that the
+intended revision is loaded and that affected user workflows succeed through
+their normal entrypoints. Deployment health, process state, tests, and version
+output are supporting evidence; they do not prove user-visible behavior.
 
-## Overview
+## What it verifies
 
-This skill provides procedures for detecting and verifying post-change deployment requirements:
-
-- **Globally linked packages**: Detects `npm link`ed packages and guides rebuild + verification.
-- **Running services**: Detects services/daemons powered by the changed repo and guides restart + verification.
-- **Completion gate**: Ensures the running instance reflects the code changes before claiming completion.
+- Detects linked packages, services, daemons, and scheduled tasks associated
+  with the changed repository.
+- Rebuilds or restarts the affected deployment and verifies its loaded
+  revision.
+- Selects the primary and materially adjacent user workflows based on changed
+  contracts and risk.
+- Exercises those workflows with safe test data and checks observable output,
+  persisted state, relevant side effects, and correlated runtime evidence.
+- Records scenarios that cannot be run safely as `NOT RUN`, including the
+  reason and residual risk, and cleans up only owned test data.
 
 ## Install
 
@@ -18,12 +27,53 @@ npx skills add metyatech/skill-post-deploy --yes --global
 
 ## When it triggers
 
-- After code changes to a repository that is globally installed via `npm link`.
-- After code changes to a repository that powers a running service, daemon, or scheduled task.
+Use after code changes affect a repository installed globally through
+`npm link`, a running service or daemon, or a scheduled task. The skill guides
+the agent to inspect deployment state and verify affected behavior using the
+actual user-facing CLI, UI/API, or supported task trigger.
 
-## Related rules
+## Example deployment checks
 
-The post-change deployment section in the `command-execution` rule module (AGENTS.md) provides the invariant (always check deployment needs after code changes). This skill provides the detailed procedures.
+Use each platform's supported tools and the repository's documented commands.
+These checks establish deployment state; follow them with the affected user
+workflow.
+
+For a globally linked Node.js CLI, inspect global links and rebuild with the
+repository's build script:
+
+```bash
+npm ls -g --depth=0
+npm run build
+```
+
+For a Windows service, inspect and restart it with PowerShell, then confirm
+its status:
+
+```powershell
+Get-Service -Name 'ExampleService'
+Restart-Service -Name 'ExampleService'
+Get-Service -Name 'ExampleService'
+```
+
+For a scheduled task, inspect its registered action and run a supported test
+trigger with dedicated test inputs. Do not launch a live schedule against
+production inputs solely to verify a deployment.
+
+## Verification flow
+
+<!-- markdownlint-disable MD013 -->
+```mermaid
+flowchart TD
+ A[Detect linked package, service or scheduled task] --> B[Identify deployed revision and affected user workflows]
+ B --> C[Select primary and material adjacent scenarios]
+ C --> D{Safe test identity and non-destructive entrypoint available?}
+ D -->|No| E[Record NOT RUN and residual gap; do not claim complete]
+ D -->|Yes| F[Capture relevant pre-state and use normal user entrypoint]
+ F --> G[Assert observable output, persisted state and relevant side effects]
+ G --> H[Check deployed revision and correlated runtime evidence]
+ H --> I[Clean owned test data and report evidence]
+```
+<!-- markdownlint-enable MD013 -->
 
 ## License
 
